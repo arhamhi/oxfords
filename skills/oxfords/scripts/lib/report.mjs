@@ -68,7 +68,7 @@ function tellItem(t, i) {
       <span class="num ${t.level}" aria-hidden="true">${i + 1}</span>
       <div>
         <h3>${esc(t.title)}</h3>
-        <p class="meta"><span class="lvl ${t.level}">${LEVEL[t.level]}</span> · ${esc(t.catLabel)} · ${n > 1 ? `${n} places` : '1 place'} · costs ${t.cost}${t.judged ? ' · from the look pass' : ''}</p>
+        <p class="meta"><span class="lvl ${t.level}">${LEVEL[t.level]}</span> · ${esc(t.catLabel)} · ${n > 1 ? `${n} places` : '1 place'} ${t.cat === 'finish' ? '' : ` · costs ${t.cost}`}${t.judged ? ' · from the look pass' : ''}</p>
       </div>
     </div>
     <p><span class="k">Fix</span><span>${esc(t.fix)}</span></p>
@@ -81,12 +81,13 @@ function tellItem(t, i) {
 export function renderReport(r) {
   const s = r.score, host = (() => { try { return new URL(r.url).hostname || r.input; } catch { return r.input; } })();
   const catLabel = Object.fromEntries(s.cats.map(c => [c.id, c.label]));
-  const tells = s.tells.map(t => ({ ...t, catLabel: catLabel[t.cat] ?? t.cat }));
-  const fails = tells.filter(t => t.level === 'fail').length;
+  const tells = [...s.tells, ...s.build].map(t => ({ ...t, catLabel: catLabel[t.cat] ?? 'Build' }));
+  const nSlop = s.tells.length;
+  const fails = s.tells.filter(t => t.level === 'fail').length;
   const clean = s.cats.filter(c => !c.tells).map(c => c.label);
   const status = s.total >= 90 ? 'good' : s.total >= 55 ? 'mid' : 'bad';
-  const summary = tells.length
-    ? `${plural(tells.length, 'tell')} across ${plural(s.cats.filter(c => c.tells).length, 'area')}${fails ? `, ${fails} to fix first` : ''}. The list is ranked by what each one costs.`
+  const summary = nSlop
+    ? `${plural(nSlop, 'tell')} across ${plural(s.cats.filter(c => c.tells).length, 'area')}${fails ? `, ${fails} to fix first` : ''}. The list is ranked by what each one costs.`
     : 'No tells found. Read the look-pass notes before calling it done.';
 
   return `<!doctype html>
@@ -136,6 +137,7 @@ header.top strong{color:var(--text);font-weight:600}
 .focus .mark{opacity:.15}
 .focus .mark.on{opacity:1}
 h2{font-size:17px;margin:0 0 4px}
+h2.second{margin-top:40px}
 .sub{margin:0 0 16px;color:var(--text-2);font-size:14px}
 ol.tells{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .tell{padding:20px 0;border-top:1px solid var(--line)}
@@ -194,9 +196,12 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
       <div class="scroller" id="scroller" tabindex="0" aria-label="Screenshot, scrollable">${shotPanel(tells, r.shots)}</div>
     </section>
     <section aria-labelledby="fix-h">
-      <h2 id="fix-h">What to fix</h2>
-      <p class="sub">${tells.length ? 'Most costly first. Numbers match the boxes on the screenshot' : 'Nothing measured needs fixing'}</p>
-      <ol class="tells">${tells.map(tellItem).join('')}</ol>
+      <h2 id="fix-h">What gives it away</h2>
+      <p class="sub">${nSlop ? 'Most costly first. Numbers match the boxes on the screenshot' : 'No tells measured'}</p>
+      <ol class="tells">${tells.slice(0, nSlop).map(tellItem).join('')}</ol>
+      ${s.build.length ? `<h2 class="second">What is broken</h2>
+      <p class="sub">Problems for the people using it. They do not change the score</p>
+      <ol class="tells">${tells.slice(nSlop).map((t, i) => tellItem(t, nSlop + i)).join('')}</ol>` : ''}
     </section>
   </div>
 
@@ -205,7 +210,7 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
     ${r.kept?.length ? `<p><strong>Kept on purpose:</strong> ${r.kept.map(k => `${esc(k.title)} (${esc(k.reason)})`).join('; ')}</p>` : ''}
     <p><strong>Measured:</strong> ${esc(r.measured)}</p>
     <p><strong>Not checked:</strong> ${esc(r.notChecked)}</p>
-    <p class="muted">Each area starts at 20. A tell to fix first costs 7, one worth fixing costs 4, and each extra place it shows up costs 1 more, up to 3.</p>
+    <p class="muted">Each area starts at 25. A tell to fix first costs 9, one worth fixing costs 5, and each extra place it shows up costs 1 more, up to 3. Habits that good designers share, like a full stop on a title, cost 2.</p>
   </footer>
 </div>
 <script>

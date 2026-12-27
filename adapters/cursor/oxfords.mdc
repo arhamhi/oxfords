@@ -1,15 +1,7 @@
 ---
-description: Oxfords - polished, plain interfaces with no AI slop. Apply when building, changing or reviewing UI.
+description: Oxfords - any look you want, built properly, with no AI slop. Apply when building, changing or reviewing UI.
 globs: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/*.html", "**/*.css"]
 alwaysApply: false
 ---
 
-Before writing or reviewing interface code, read `skills/oxfords/SKILL.md` and follow it:
-work its Build order, read the reference file it names for this surface, generate every
-colour with `node skills/oxfords/scripts/palette.mjs`, and fill its Done gate. Then run
-`node skills/oxfords/scripts/check.mjs <path>` on the source and
-`node skills/oxfords/scripts/shoot.mjs <page>` on the page, and look at the screenshots.
-To audit a page for AI slop, follow `skills/oxfords/references/audit.md` and run
-`node skills/oxfords/scripts/audit.mjs <url or page>`.
-
-This project's own `DESIGN.md`, design system, tokens and brand rules take priority over Oxfords.
+Before writing or reviewing interface code, read `skills/oxfords/SKILL.md` and follow it. What the person asks for wins, then this project's own `DESIGN.md` and brand, then Oxfords.

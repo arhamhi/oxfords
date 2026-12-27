@@ -17,17 +17,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { check } from './check.mjs';
-import { openBrowser, resolveInput, shoot } from './shoot.mjs';
+import { openBrowser, resolveInput, shoot, NO_BROWSER } from './shoot.mjs';
 import { install } from './lib/inpage.mjs';
 import { installSlop } from './lib/slop-inpage.mjs';
-import { judgeSlop, score, TELLS, FROM_CHECK, CATS } from './lib/slop.mjs';
+import { judgeSlop, score, TELLS, FROM_CHECK, CATS, FINISH } from './lib/slop.mjs';
+import { findChosen } from './lib/chosen.mjs';
 import { renderReport } from './lib/report.mjs';
 
 const USAGE = `usage: node audit.mjs <url|file.html> [--out dir] [--notes notes.json] [--quick] [--json]
        node audit.mjs --from <dir>/oxfords-audit.json [--notes notes.json] [--json]`;
-const NO_BROWSER = `oxfords: no browser, so nothing was rendered. Get one with
-  npm i -D playwright && npx playwright install chromium
-or set OXFORDS_PLAYWRIGHT to the directory of a playwright or playwright-core package.`;
 const CALM = `*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;
 animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;
 scroll-behavior:auto!important}`;
@@ -109,7 +107,7 @@ export function readNotes(file) {
 
 export function parseNotes(notes) {
   if (!Array.isArray(notes)) throw new Error('notes must be a JSON array of findings');
-  const cats = new Set(CATS.map(c => c.id));
+  const cats = new Set([...CATS, FINISH].map(c => c.id));
   return notes.map((n, i) => {
     if (n.keep) {
       if (!n.rule) throw new Error(`note ${i + 1}: keep needs the rule it keeps`);
@@ -148,6 +146,10 @@ function print(result, files) {
     s.tells.forEach((t, i) => console.log(`  ${String(i + 1).padStart(2)}. ${t.level.toUpperCase().padEnd(4)} ${t.title}  (${t.items.length}, -${t.cost})${t.judged ? '  look pass' : ''}`));
   }
   console.log(`\n  report  ${files.html}\n  data    ${files.json}`);
+  if (s.build.length) {
+    console.log('\n  build problems (not part of the slop score)');
+    for (const t of s.build) console.log(`      ${t.level.toUpperCase().padEnd(4)} ${t.title}  (${t.items.length})`);
+  }
   for (const k of result.kept ?? []) console.log(`  kept    ${k.title}: ${k.reason}`);
   if (!result.notes.length) console.log('  next    do the look pass in references/audit.md, then rebuild with --from and --notes');
 }
@@ -230,13 +232,19 @@ async function main() {
     const input = resolveInput(o.inputs[0]);
     if (!input) { console.error(`oxfords: cannot read ${o.inputs[0]}`); process.exitCode = 2; return; }
     out = o.out ?? resolve('oxfords-audit');
+    // A local page's own DESIGN.md says which tells were chosen. Look-pass notes win over it.
+    if (input.dir) {
+      const { chosen, refused } = findChosen(input.dir), named = new Set(notes.map(n => n.rule));
+      for (const r of refused) console.error(`oxfords: DESIGN.md: ${r}`);
+      notes = [...notes, ...[...chosen].filter(([r]) => TELLS[r] && !named.has(r)).map(([rule, keep]) => ({ rule, keep }))];
+    }
     const browser = await openBrowser();
     if (!browser) { console.error(NO_BROWSER); process.exitCode = 3; return; }
     try { raw = await audit(browser, input, { ...o, out }); } finally { await browser.close(); }
   }
   const result = build(raw, notes);
   const files = write(result, out);
-  if (o.json) console.log(JSON.stringify({ score: result.score.total, band: result.score.band, cats: result.score.cats, tells: result.score.tells.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length, cost: t.cost })), ...files }, null, 2));
+  if (o.json) console.log(JSON.stringify({ score: result.score.total, band: result.score.band, cats: result.score.cats, tells: result.score.tells.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length, cost: t.cost })), build: result.score.build.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length })), ...files }, null, 2));
   else print(result, files);
 }
 

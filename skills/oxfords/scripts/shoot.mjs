@@ -27,7 +27,7 @@ scroll-behavior:auto!important}`;
 // The same page with every glyph transparent: what is behind the text, for pixel sampling.
 const BARE = `*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;
 text-shadow:none!important;text-decoration-color:transparent!important}`;
-const NO_BROWSER = `oxfords: no browser, so nothing was rendered. Get one with
+export const NO_BROWSER = `oxfords: no browser, so nothing was rendered. Get one with
   npm i -D playwright && npx playwright install chromium
 or set OXFORDS_PLAYWRIGHT to the directory of a playwright or playwright-core package.`;
 const TABS = 40;
@@ -47,10 +47,13 @@ export async function loadPlaywright() {
 export async function openBrowser() {
   const pw = await loadPlaywright();
   if (!pw) return null;
-  try { return await pw.chromium.launch(); } catch (e) {
-    console.error(`oxfords: Playwright loaded but Chromium did not start: ${String(e.message).split('\n')[0]}`);
-    return null;
+  let first;
+  // Playwright's own Chromium, then the Chrome or Edge already on this computer.
+  for (const channel of [undefined, 'chrome', 'msedge']) {
+    try { return await pw.chromium.launch(channel ? { channel } : {}); } catch (e) { first ??= e; }
   }
+  console.error(`oxfords: Playwright loaded but no browser started: ${String(first.message).split('\n')[0]}`);
+  return null;
 }
 
 // ---------- inputs ----------

@@ -9,9 +9,15 @@ export const CATS = [
   { id: 'colour', label: 'Colour' },
   { id: 'layout', label: 'Layout' },
   { id: 'copy', label: 'Copy' },
-  { id: 'finish', label: 'Finish' },
 ];
-export const CAT_MAX = 20;
+// Broken for the person using it, whoever built it. Reported beside the score, never inside it:
+// small tap targets do not make a page look generated.
+export const FINISH = { id: 'finish', label: 'Build' };
+export const CAT_MAX = 25;
+// Weak evidence: people who design for a living do these too, so one costs little however often
+// it shows up. Slop is many tells stacked, and the strong ones carry the score.
+export const SOFT = new Set(['period-title', 'em-dash', 'vague-button', 'buzzword', 'exclamation', 'too-many-hues',
+  'hue-sprawl', 'divider-overuse', 'redundant-sub', 'tinted-page', 'alpha-text', 'caps-subtitle', 'custom-cursor']);
 
 // Every tell the audit can report. title is the symptom, fix is the plain replacement, why is
 // the reason in one line. Rules from check.mjs and the render check keep their own ids.
@@ -24,7 +30,7 @@ export const TELLS = {
   'serif-swap': ['type', 'A second typeface dropped into a headline', 'Use one family; emphasis is the same family in another weight', 'A serif word inside a sans headline is a template move'],
   'caps-subtitle': ['type', 'ALL CAPS on text meant to be read', 'Set subtitles and paragraphs in sentence case', 'Capitals for a whole line slow reading and shout'],
   'eyebrow': ['type', 'A small uppercase label above every heading', 'Delete the label, or fold its information into the heading', 'Eyebrows repeat what the heading already says'],
-  'tiny-text': ['type', 'Text under 11px', 'Raise it to 12px or more, or cut it', 'Nobody can read it, so it is decoration'],
+  'tiny-text': ['finish', 'Text under 11px', 'Raise it to 12px or more, or cut it', 'Nobody can read it, so it is decoration'],
   // Colour
   'bone-page': ['colour', 'A bone or cream page', 'Make the page white, black or a neutral grey and put the colour on content', 'Cream with an orange accent is the most common generated look right now'],
   'tinted-page': ['colour', 'A tinted page background', 'Make the page neutral; the palette belongs on content', 'A tinted ground leaves the palette nothing to stand out against'],
@@ -75,11 +81,11 @@ export const TELLS = {
   'focus-escapes-modal': ['finish', 'Focus escapes the open modal', 'Trap focus in the modal while it is open', 'Keyboard users end up behind the modal'],
   'hidden-content': ['finish', 'Content hidden until a script reveals it', 'Render content visible by default', 'If the script is slow or fails, the page is blank'],
   'img-no-alt': ['finish', 'Images without alt text', 'Add alt text, or alt="" for decoration', 'Screen readers read the file name'],
-  'bounce': ['finish', 'Bouncy motion', 'Ease out with no overshoot', 'Bounce is a toy-like default'],
-  'marquee': ['finish', 'A marquee or auto-scrolling strip', 'Show the logos still, or cut them', 'Moving strips pull the eye away from the content'],
-  'pulse': ['finish', 'Pulsing elements', 'Keep pulsing only for live data', 'Constant pulsing is noise'],
-  'hover-lift': ['finish', 'Cards that lift or grow on hover', 'Change colour or border on hover instead', 'Lifting cards is a stock generated effect'],
-  'custom-cursor': ['finish', 'A custom cursor', 'Use the system cursor', 'Custom cursors fight the platform'],
+  'bounce': ['layout', 'Bouncy motion', 'Ease out with no overshoot', 'Bounce is a toy-like default'],
+  'marquee': ['layout', 'A marquee or auto-scrolling strip', 'Show the logos still, or cut them', 'Moving strips pull the eye away from the content'],
+  'pulse': ['layout', 'Pulsing elements', 'Keep pulsing only for live data', 'Constant pulsing is noise'],
+  'hover-lift': ['layout', 'Cards that lift or grow on hover', 'Change colour or border on hover instead', 'Lifting cards is a stock generated effect'],
+  'custom-cursor': ['layout', 'A custom cursor', 'Use the system cursor', 'Custom cursors fight the platform'],
   'render-error': ['finish', 'The page did not render', 'Check the URL loads', 'Nothing could be measured'],
 };
 
@@ -223,10 +229,11 @@ export function judgeSlop(d) {
 }
 
 // ---------- scoring ----------
-const BASE = { fail: 7, warn: 4, info: 0 };
+const BASE = { fail: 9, warn: 5, info: 0 }, SOFT_COST = 2;
 
 // Group findings by rule into ranked tells, and score each category out of CAT_MAX.
-// A tell costs its base by level, plus one per extra instance up to three.
+// A tell costs its base by level, plus one per extra instance up to three. Build problems are
+// ranked the same way but returned apart and never touch the total.
 export function score(findings) {
   const by = new Map();
   for (const f of findings) {
@@ -238,14 +245,15 @@ export function score(findings) {
     if (f.level === 'fail') g.level = 'fail';
     g.items.push(f);
   }
-  const tells = [...by.values()].map(g => ({ ...g, cost: BASE[g.level] + Math.min(g.items.length - 1, 3) }))
+  const ranked = [...by.values()].map(g => ({ ...g, cost: SOFT.has(g.rule) ? SOFT_COST : BASE[g.level] + Math.min(g.items.length - 1, 3) }))
     .sort((a, b) => b.cost - a.cost || a.cat.localeCompare(b.cat));
+  const tells = ranked.filter(t => t.cat !== FINISH.id), build = ranked.filter(t => t.cat === FINISH.id);
   const cats = CATS.map(c => {
     const ts = tells.filter(t => t.cat === c.id);
     return { ...c, score: Math.max(0, CAT_MAX - ts.reduce((s, t) => s + t.cost, 0)), max: CAT_MAX, tells: ts.length };
   });
   const total = cats.reduce((s, c) => s + c.score, 0);
-  return { total, band: band(total), cats, tells };
+  return { total, band: band(total), cats, tells, build };
 }
 
 export function band(n) {

@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audit, build, parseNotes } from './audit.mjs';
 import { check } from './check.mjs';
+import { parseChosen } from './lib/chosen.mjs';
 import { openBrowser, resolveInput } from './shoot.mjs';
 import { judgeSlop, score, band } from './lib/slop.mjs';
 import { renderReport } from './lib/report.mjs';
@@ -25,11 +26,21 @@ assert.equal(band(60), 'Generated in places'); assert.equal(band(40), 'Reads as 
     { rule: 'colour-share', level: 'info', text: '' },
   ]);
   const type = s.cats.find(c => c.id === 'type'), copy = s.cats.find(c => c.id === 'copy');
-  assert.equal(type.score, 13, 'one fail costs 7');
-  assert.equal(copy.score, 13, 'a warn costs 4, extra places cost 1 each up to 3');
-  assert.equal(s.total, 86);
+  assert.equal(type.score, 16, 'one fail costs 9');
+  assert.equal(copy.score, 23, 'a soft tell costs 2 however often it shows up');
+  assert.equal(s.total, 89);
   assert.equal(s.tells.length, 2, 'info findings cost nothing');
-  assert.equal(score(Array.from({ length: 9 }, () => ({ rule: 'tiny-text', level: 'fail' }))).cats[0].score, 10);
+  assert.equal(score(Array.from({ length: 9 }, () => ({ rule: 'mono-costume', level: 'warn' }))).cats[0].score, 17, 'extra places cost 1 each up to 3');
+  const broken = score([{ rule: 'text-contrast', level: 'fail' }, { rule: 'target-size', level: 'fail' }]);
+  assert.equal(broken.total, 100, 'a build problem is not slop');
+  assert.equal(broken.build.length, 2, 'but it is still reported');
+}
+
+// ---------- chosen on purpose ----------
+{
+  const { chosen, refused } = parseChosen('# Look\n- bone-page: outside the section\n## Chosen on purpose\n- `bone-page`: the paper bags are this cream\n- glow: neon\n- text-contrast: we like it faint here\n## Next\n- emoji: not in the section');
+  assert.deepEqual([...chosen], [['bone-page', 'the paper bags are this cream']]);
+  assert.equal(refused.length, 2, 'no reason, or broken for the user: refused');
 }
 
 // ---------- notes ----------
@@ -98,13 +109,15 @@ else {
     const found = new Set(slop.score.tells.map(t => t.rule));
     const want = ['default-font', 'bone-page', 'period-title', 'pill-overuse', 'divider-overuse', 'bordered-boxes', 'nested-boxes',
       'mono-costume', 'eyebrow', 'italic-heading', 'gradient-bg', 'code-breadcrumb', 'caps-subtitle', 'fake-chrome', 'dense-mock',
-      'em-dash', 'vague-button', 'tiny-text'];
+      'em-dash', 'vague-button'];
+    assert(slop.score.build.some(t => t.rule === 'tiny-text'), 'tiny text is a build problem');
     for (const r of want) assert(found.has(r), `slop.html: expected ${r}, got ${[...found].join(', ')}`);
     assert(slop.score.total < 40, `slop.html scored ${slop.score.total}`);
     assert(slop.findings.some(f => f.boxes.desktop) && slop.findings.some(f => f.boxes.phone), 'findings are pinned at both widths');
 
     const good = build(await audit(browser, resolveInput(join(here, 'fixtures/good.html')), { out: join(out, 'good'), quick: false }), []);
     assert.equal(good.score.total, 100, `good.html: ${good.score.tells.map(t => t.rule).join(', ')}`);
+    assert.deepEqual(good.score.build.map(t => t.rule), [], 'good.html has no build problems');
 
     // The report holds itself to the same rules, and loads nothing from outside.
     const html = renderReport(slop);
