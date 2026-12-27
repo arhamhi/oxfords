@@ -27,7 +27,7 @@ When the site breaks one of our tells, the reference wins. Put it in `DESIGN.md`
 
 ## 3. They have no idea, or asked for options
 
-Build three first screens, real content, finished enough to judge. Each makes a different argument for this product: what matters about it, and to whom. The composition, the pictures and the rhythm should differ so much that you could still tell them apart in greyscale with the words blurred. If two could be the same brand on a different day, replace one.
+Build three first screens, real content, finished enough to judge. Each makes a different argument for this product: what matters about it, and to whom. The composition, the pictures, the rhythm and the order the page is told in should differ so much that you could still tell them apart in greyscale with the words blurred. If two could be the same brand on a different day, replace one.
 
 For each, start from something in this product's own world: its material, place, history, customers or the moment it is used. Skip the first idea, since every model has that one first, and the first colour too: a flood of pink is as much a default as cream if nothing in the product asked for it. At least one of the three should make you slightly nervous.
 

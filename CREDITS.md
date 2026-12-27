@@ -23,7 +23,7 @@ https://www.youtube.com/@KoleJain
 | app-designer and web-designer | shared privately with the author | not published | The contrast floor, the fuller list of states, the judgement tests, and the principle that a build is rendered and measured, then reviewed by fresh eyes |
 
 No text, rule lists or code were copied from any of these. The scripts are original. Where Oxfords disagrees with one
-of them, that is a choice about scope (plain product UI), not a claim that they are wrong.
+of them, that is a choice about scope, not a claim that they are wrong.
 Each of them does things Oxfords deliberately does not.
 
 ## Also
