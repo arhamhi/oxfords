@@ -53,7 +53,7 @@ These hold in every look and cannot be chosen away:
 - Content is there without waiting for an animation, and reduced motion is respected.
 - Loading, empty, error and very long content are all designed wherever they can happen.
 - Deleting looks like deleting, never like the brand's main button.
-- Nothing is fake: no invented proof, no dead buttons, no made-up numbers posing as real.
+- Nothing is fake: no invented proof, no dead buttons, no made-up numbers posing as real. A form that is not connected yet never says it worked: say nothing was sent, on the page and to the person.
 
 ## Scripts
 
