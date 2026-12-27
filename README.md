@@ -53,11 +53,15 @@ long name or 10,000 rows, and tap targets that work on a phone.
 session keeps it. If you want something that's normally a tell, like a cream page, you put it in there
 with a reason and the checker stops complaining.
 
+**Dashboards are treated as apps.** It plans the side menu first, gives each screen one job, opens details
+next to the list so you don't lose your place, and saves strong colour for the thing that needs you. On a
+phone the menu moves to the bottom.
+
 <p align="center">
-  <img src="docs/dashboard.gif" alt="A restaurant dashboard built with no skill, then redesigned with an earlier Oxfords" width="100%">
+  <img src="docs/dashboard.gif" alt="A bakery dashboard with every order, oven and stock item on one screen, then the Oxfords version with a side menu, one list, and order details opening on the right" width="100%">
 </p>
 
-<p align="center"><sub>It does dashboards and apps too. This one was built with no skill, then redesigned with Oxfords v2. Same data, same labels, same links.</sub></p>
+<p align="center"><sub>Same model, same request, same data. The after used Oxfords, one line about the look, and one round of feedback. The bakery is made up.</sub></p>
 
 **Colours somebody actually picked.** Give it your brand colour, or start from one of 26 palettes, and
 a script works out every shade the page needs, in light and dark, with the contrast checked.
@@ -140,7 +144,7 @@ was which. A different AI model did the same, separately.
 | Like rainmaker.com | liked both | v3 |
 | Surprise me | v3 | v3 |
 
-v3 is also about 60% shorter than v2, so your agent has a lot less to read.
+v3 is also almost 60% shorter than v2, so your agent has a lot less to read.
 
 It's still three pairs, one product and one model, so don't read too much into it. The slop score gave
 all six pages 100, so it couldn't tell them apart. And the other model noticed that all six told the

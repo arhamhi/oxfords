@@ -36,7 +36,7 @@ What the person asked for wins, then the project's own `DESIGN.md`, brand and de
 ## Build
 
 1. **Read the brief.** Who uses it, where, and the one thing they came to do. Look at what already exists: brand, product, photos, code. Ask only when a wrong guess would waste the build.
-2. **Settle the look.** For a site, follow `references/look.md`. For a tool, use the project's own look, or choose a type family, a palette and light or dark, with a reason for each.
+2. **Settle the look.** For a site, follow `references/look.md`. For a tool, plan its screens and side menu first (`references/app-ui.md`), then use the project's own look, or choose a type family, a palette and light or dark, with a reason for each.
 3. **Write the words and data first.** Real labels, uneven believable numbers, one very long value. Never invent customers, quotes, ratings or results. Where proof is missing, leave it out and tell the person.
 4. **Build the whole thing.** The first screen, everything after it, the phone version, and the states people hit when things go wrong.
 5. **Look at it.** Render it, open every screenshot, and compare it with the look you settled on. Fix what is weak, then look again. The first version that works is a draft.
