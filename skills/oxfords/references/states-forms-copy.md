@@ -13,7 +13,7 @@ The happy path is the smaller half. Make every state reachable (`?state=empty` i
 
 ## Feedback
 
-- Respond where the person is already looking, within 100ms.
+- Respond where the person is already looking, within 100ms. Show it on press, act on release, and cancel if they slide off first.
 - Update at once when success is likely, and roll back with a reason if it fails.
 - A button that is working says so and cannot fire twice.
 - A control that is off says why in text next to it. Use `aria-disabled` so the reason is still read out.

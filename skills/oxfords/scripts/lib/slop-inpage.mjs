@@ -67,6 +67,7 @@ export function installSlop() {
     const out = {
       page: { w: de.scrollWidth, h: Math.max(de.scrollHeight, body ? body.scrollHeight : 0), vw: innerWidth, vh: innerHeight },
       fonts: {}, texts: [], heads: [], boxes: [], lines: [], pills: [], grads: [], dots: [], rails: [], copy: [], imgs: [],
+      ground: 'rgba(255,255,255,1)', clips: [], uses: [],
     };
     if (!body) return out;
     out.fonts.body = fam(getComputedStyle(body).fontFamily);
@@ -77,6 +78,10 @@ export function installSlop() {
       const s = getComputedStyle(el);
       if (/gradient\(/.test(s.backgroundImage)) out.grads.push({ stops: stops(s.backgroundImage), box: [0, 0, out.page.w, out.page.h], path: el.localName, page: true });
     }
+
+    // The page's ground as painted: the last background that covers most of the page.
+    const uses = new Set();
+    for (const el of [de, body]) { const c = getComputedStyle(el).backgroundColor; if (alpha(c) >= 0.5) out.ground = rgba(c); }
 
     const bordered = new Set(), pills = new Set(), seenAct = new Set();
     const area = out.page.vw * out.page.vh;
@@ -97,16 +102,22 @@ export function installSlop() {
       if (b[2] <= 1 || b[3] <= 1) continue; // nothing, or a screen-reader-only 1px box
       const tag = el.localName;
       const inCode = !!el.closest(CODE), act = !!el.closest(ACT);
+      if (alpha(s.backgroundColor) >= 0.5) {
+        if (b[2] >= out.page.vw * 0.95 && b[3] >= out.page.h * 0.6) out.ground = rgba(s.backgroundColor);
+        uses.add(`${act ? 'button' : 'div'}|background|${rgba(s.backgroundColor)}`);
+      }
+      if (/gradient\(/.test(s.backgroundImage) && /text/.test(s.webkitBackgroundClip + s.backgroundClip)) out.clips.push({ box: b, path: path(el), t: squash(el.innerText).slice(0, 60) });
 
       // Text set on this element.
       const t = ownText(el);
       if (t) {
+        uses.add(`${act ? 'button' : 'p'}|color|${rgba(s.color)}`);
         const ff = fam(s.fontFamily);
         out.texts.push({
           tag, t: t.slice(0, 200), len: t.length, words: words(t), box: b, fam: ff, mono: MONO.test(s.fontFamily),
           code: inCode, act, italic: s.fontStyle !== 'normal', tt: s.textTransform,
           ls: parseFloat(s.letterSpacing) || 0, fs: parseFloat(s.fontSize) || 16, fw: +s.fontWeight || 400,
-          inHead: !!el.closest(HEAD), path: path(el),
+          inHead: !!el.closest(HEAD), work: !!el.closest('table,[role="table"],[role="grid"],[role="treegrid"],form'), path: path(el),
         });
         if (out.texts.length < 4000) out.copy.push({ tag: /^h[1-6]$/.test(tag) ? tag : act ? 'button' : 'p', t: t.slice(0, 300) });
       }
@@ -175,13 +186,14 @@ export function installSlop() {
       }
 
       // Gradient backgrounds on anything large.
-      if (/gradient\(/.test(s.backgroundImage) && b[2] * b[3] >= 0.15 * area)
-        out.grads.push({ stops: stops(s.backgroundImage), box: b, path: path(el) });
+      if (/gradient\(/.test(s.backgroundImage) && (b[2] * b[3] >= 0.15 * area || (act && b[2] * b[3] >= 1500)))
+        out.grads.push({ stops: stops(s.backgroundImage), box: b, path: path(el), small: b[2] * b[3] < 0.15 * area });
 
       // Small round dots: the raw material of fake window chrome.
       if (b[2] >= 6 && b[2] <= 18 && Math.abs(b[2] - b[3]) <= 1 && rv >= b[2] / 2 - 1 && alpha(s.backgroundColor) >= 0.5)
         out.dots.push({ box: b, bg: rgba(s.backgroundColor) });
     }
+    out.uses = [...uses].slice(0, 400);
     for (const img of document.images) {
       if (!img.getClientRects().length) continue;
       out.imgs.push({ alt: img.hasAttribute('alt') ? img.getAttribute('alt') : null });
@@ -197,15 +209,5 @@ export function installSlop() {
     });
   }
 
-  // Every stylesheet the page can read. Cross-origin sheets come back as their href.
-  function sheets() {
-    const css = [], hrefs = [];
-    for (const sh of document.styleSheets) {
-      try { css.push([...sh.cssRules].map(r => r.cssText).join('\n')); }
-      catch { if (sh.href) hrefs.push(sh.href); }
-    }
-    return { css, hrefs };
-  }
-
-  window.__oxs = { collect, locate, sheets };
+  window.__oxs = { collect, locate };
 }

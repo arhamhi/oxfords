@@ -85,7 +85,7 @@ export function renderReport(r) {
   const nSlop = s.tells.length;
   const fails = s.tells.filter(t => t.level === 'fail').length;
   const clean = s.cats.filter(c => !c.tells).map(c => c.label);
-  const status = s.total >= 90 ? 'good' : s.total >= 55 ? 'mid' : 'bad';
+  const status = s.total == null ? 'bad' : s.total >= 90 ? 'good' : s.total >= 55 ? 'mid' : 'bad';
   const summary = nSlop
     ? `${plural(nSlop, 'tell')} across ${plural(s.cats.filter(c => c.tells).length, 'area')}${fails ? `, ${fails} to fix first` : ''}. The list is ranked by what each one costs.`
     : 'No tells found. Read the look-pass notes before calling it done.';
@@ -182,9 +182,9 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
   <section class="hero" aria-labelledby="score-h">
     <div>
-      <h1 id="score-h" class="score" aria-label="Score ${s.total} out of 100"><b>${s.total}</b><span>/100</span></h1>
+      <h1 id="score-h" class="score" ${s.total == null ? '><b>None</b>' : `aria-label="Score ${s.total} out of 100"><b>${s.total}</b><span>/100</span>`}</h1>
       <p class="band ${status}">${esc(s.band)}</p>
-      <p class="summary">${esc(summary)}</p>
+      <p class="summary">${esc(s.total == null ? 'Nothing rendered, so there is nothing to judge.' : summary)}${s.build.length ? ` ${esc(plural(s.build.length, 'build problem'))} listed apart.` : ''}${s.before != null && s.before !== s.total ? ` It was ${s.before} before ${esc(plural(r.kept.length, 'tell'))} kept on purpose.` : ''}</p>
     </div>
     <ul class="bars" aria-label="Score by area">
       ${s.cats.map(c => `<li><span>${esc(c.label)}</span><span class="track" role="img" aria-label="${c.score} of ${c.max}"><span class="fill" style="width:${(100 * c.score / c.max).toFixed(1)}%"></span></span><span class="val">${c.score}/${c.max}</span></li>`).join('')}

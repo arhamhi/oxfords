@@ -16,12 +16,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { check } from './check.mjs';
+import { check, RULE_IDS } from './check.mjs';
 import { openBrowser, resolveInput, shoot, NO_BROWSER } from './shoot.mjs';
 import { install } from './lib/inpage.mjs';
 import { installSlop } from './lib/slop-inpage.mjs';
 import { judgeSlop, score, TELLS, FROM_CHECK, CATS, FINISH } from './lib/slop.mjs';
-import { findChosen } from './lib/chosen.mjs';
+import { findChosen, NEVER } from './lib/chosen.mjs';
 import { renderReport } from './lib/report.mjs';
 
 const USAGE = `usage: node audit.mjs <url|file.html> [--out dir] [--notes notes.json] [--quick] [--json]
@@ -49,30 +49,20 @@ async function look(browser, input, key, width, height, out, paths) {
     const file = join(out, `${key}.jpg`);
     const buf = await page.screenshot({ fullPage: true, type: 'jpeg', quality: 72 });
     writeFileSync(file, buf);
-    let css = null;
-    if (key === 'desktop') {
-      const sh = await page.evaluate(() => window.__oxs.sheets());
-      const fetched = [];
-      for (const href of sh.hrefs.slice(0, 20)) {
-        try {
-          const res = await ctx.request.get(href, { timeout: 10000 });
-          if (res.ok()) fetched.push((await res.text()).slice(0, 2_000_000));
-        } catch { /* skip it */ }
-      }
-      css = { own: sh.css, fetched, missed: sh.hrefs.length - fetched.length };
-    }
     // The real screenshot size: the page may be wider than the viewport.
     const dims = await page.evaluate(() => [document.documentElement.scrollWidth, Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0)]);
-    return { data, boxes, css, shot: { file, w: Math.max(width, dims[0]), h: dims[1], width } };
+    return { data, boxes, shot: { file, w: Math.max(width, dims[0]), h: dims[1], width } };
   } finally { await ctx.close(); }
 }
 
-// The page's copy and stylesheets as one document, so check.mjs can read them.
-function asSource(data, css) {
-  const sheet = [...css.own, ...css.fetched.map(s => s.replace(/}/g, '}\n'))].join('\n');
+// What the page shows, as a small document check.mjs can read: its visible words, its painted
+// ground, and every colour in use on a control or on content.
+function asSource(data) {
+  const pictured = data.imgs.length ? ['.picture{color:#c2410c}'] : []; // pictures count as colour on the content
+  const css = [`body{background:${data.ground}}`, ...data.uses.map(u => { const [sel, prop, v] = u.split('|'); return `${sel}{${prop}:${v}}`; }), ...pictured];
   const copy = data.copy.map(c => `<${c.tag}>${esc(c.t)}</${c.tag}>`);
   const imgs = data.imgs.map(i => (i.alt == null ? '<img src="x">' : `<img src="x" alt="${esc(i.alt).replace(/"/g, '&quot;')}">`));
-  return `<style>\n${sheet}\n</style>\n${copy.join('\n')}\n${imgs.join('\n')}\n`;
+  return `<style>\n${css.join('\n')}\n</style>\n${copy.join('\n')}\n${imgs.join('\n')}\n`;
 }
 
 // Merge findings from both widths into instances with a box per view. The nth instance of a
@@ -111,6 +101,8 @@ export function parseNotes(notes) {
   return notes.map((n, i) => {
     if (n.keep) {
       if (!n.rule) throw new Error(`note ${i + 1}: keep needs the rule it keeps`);
+      if (NEVER.has(n.rule)) throw new Error(`note ${i + 1}: ${n.rule} is broken for the person using it, so it cannot be kept`);
+      if (!TELLS[n.rule]) throw new Error(`note ${i + 1}: ${n.rule} is not a rule`);
       return { rule: n.rule, keep: String(n.keep) };
     }
     const known = TELLS[n.rule];
@@ -123,11 +115,17 @@ export function parseNotes(notes) {
 }
 
 export function build(raw, notes) {
-  const keep = new Map(notes.filter(n => n.keep).map(n => [n.rule, n.keep]));
+  // DESIGN.md's choices, then the reviewer's, who has the last word: naming a rule without
+  // `keep` puts it back in the score.
+  const named = new Set(notes.map(n => n.rule));
+  const keep = new Map([...(raw.chosen ?? []).filter(([r]) => !named.has(r)), ...notes.filter(n => n.keep).map(n => [n.rule, n.keep])]);
   const findings = [...raw.findings.filter(f => !keep.has(f.rule)), ...notes.filter(n => !n.keep)];
   const kept = [...keep].map(([rule, reason]) => ({ rule, reason, title: TELLS[rule]?.[1] ?? rule,
     count: raw.findings.filter(f => f.rule === rule).length }));
-  return { ...raw, notes, kept, score: score(findings) };
+    const opts = { empty: raw.empty }, adjusted = score(findings, opts);
+  // The score before anything was waived, so a long list of exceptions is easy to see through.
+  adjusted.before = score([...raw.findings, ...notes.filter(n => !n.keep)], opts).total;
+  return { ...raw, notes, kept: kept.filter(k => k.count), score: adjusted };
 }
 
 function write(result, out) {
@@ -139,7 +137,9 @@ function write(result, out) {
 
 function print(result, files) {
   const s = result.score;
-  console.log(`\n${result.input}\n  ${s.total}/100  ${s.band}\n`);
+  console.log(`\n${result.input}\n  ${s.total == null ? 'not scored: nothing rendered' : `${s.total}/100  ${s.band}`}${s.build.length ? `, ${s.build.length} build problem${s.build.length === 1 ? '' : 's'}` : ''}`);
+  if (s.before !== s.total) console.log(`  ${s.before}/100 before the ${result.kept.length} kept on purpose${result.kept.length > 4 ? '. That is a lot: check each one was really chosen' : ''}`);
+  console.log('');
   for (const c of s.cats) console.log(`  ${c.label.padEnd(8)} ${String(c.score).padStart(2)}/${c.max}  ${c.tells ? `${c.tells} tell${c.tells === 1 ? '' : 's'}` : 'clean'}`);
   if (s.tells.length) {
     console.log('\n  ranked by cost');
@@ -174,8 +174,8 @@ export async function audit(browser, input, o) {
     const i = shootPaths[f.key].indexOf(f.path);
     return { rule: f.rule, level: f.level, text: f.text ? `${f.msg}: ${f.text}` : f.msg, path: f.path, box: i >= 0 ? looks[f.key].boxes[i] : null, key: f.key };
   });
-  // 4. check.mjs over the page's own copy and stylesheets.
-  const fromCheck = check(asSource(looks.desktop.data, looks.desktop.css))
+  // 4. check.mjs over the page's visible copy and painted colours.
+  const fromCheck = check(asSource(looks.desktop.data))
     .filter(f => FROM_CHECK.has(f.id))
     .map(f => ({ rule: f.id, level: f.level, text: f.text, path: '' }));
   const findings = merge([
@@ -183,13 +183,14 @@ export async function audit(browser, input, o) {
     ['desktop', pinned.filter(f => f.key === 'desktop')], ['phone', pinned.filter(f => f.key === 'phone')],
     ['desktop', fromCheck],
   ]);
-  const css = looks.desktop.css;
+  const d = looks.desktop.data;
   return {
     input: input.label, url: input.url, date: new Date().toISOString().slice(0, 10),
     shots: { desktop: looks.desktop.shot, phone: looks.phone.shot },
     findings,
     measured: `rendered in Chromium at 1440 and 390 wide${o.quick ? '' : ', light and dark, with the render check (contrast, clipping, focus, targets, names)'}; ` +
-      `the page copy and ${css.own.length + css.fetched.length} stylesheets read${css.missed ? `, ${css.missed} could not be fetched` : ''}`,
+      'visible copy and painted colours only, so unused styles never count',
+    empty: !d.texts.length && !d.imgs.length,
     notChecked: [o.quick ? 'contrast, focus and targets (run without --quick)' : null,
       'other pages of the site, states behind clicks or logins, other browsers and real devices, a screen reader'].filter(Boolean).join('; '),
   };
@@ -232,19 +233,20 @@ async function main() {
     const input = resolveInput(o.inputs[0]);
     if (!input) { console.error(`oxfords: cannot read ${o.inputs[0]}`); process.exitCode = 2; return; }
     out = o.out ?? resolve('oxfords-audit');
-    // A local page's own DESIGN.md says which tells were chosen. Look-pass notes win over it.
+    // A local page's own DESIGN.md says which tells were chosen.
+    let chosen = [];
     if (input.dir) {
-      const { chosen, refused } = findChosen(input.dir), named = new Set(notes.map(n => n.rule));
-      for (const r of refused) console.error(`oxfords: DESIGN.md: ${r}`);
-      notes = [...notes, ...[...chosen].filter(([r]) => TELLS[r] && !named.has(r)).map(([rule, keep]) => ({ rule, keep }))];
+      const d = findChosen(input.dir, new Set([...RULE_IDS, ...Object.keys(TELLS)]));
+      for (const r of d.refused) console.error(`oxfords: DESIGN.md: ${r}`);
+      chosen = [...d.chosen].filter(([r]) => TELLS[r]);
     }
     const browser = await openBrowser();
     if (!browser) { console.error(NO_BROWSER); process.exitCode = 3; return; }
-    try { raw = await audit(browser, input, { ...o, out }); } finally { await browser.close(); }
+    try { raw = { ...await audit(browser, input, { ...o, out }), chosen }; } finally { await browser.close(); }
   }
   const result = build(raw, notes);
   const files = write(result, out);
-  if (o.json) console.log(JSON.stringify({ score: result.score.total, band: result.score.band, cats: result.score.cats, tells: result.score.tells.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length, cost: t.cost })), build: result.score.build.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length })), ...files }, null, 2));
+  if (o.json) console.log(JSON.stringify({ score: result.score.total, before: result.score.before, band: result.score.band, cats: result.score.cats, tells: result.score.tells.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length, cost: t.cost })), build: result.score.build.map(t => ({ rule: t.rule, level: t.level, title: t.title, count: t.items.length })), ...files }, null, 2));
   else print(result, files);
 }
 

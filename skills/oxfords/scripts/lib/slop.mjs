@@ -32,16 +32,16 @@ export const TELLS = {
   'eyebrow': ['type', 'A small uppercase label above every heading', 'Delete the label, or fold its information into the heading', 'Eyebrows repeat what the heading already says'],
   'tiny-text': ['finish', 'Text under 11px', 'Raise it to 12px or more, or cut it', 'Nobody can read it, so it is decoration'],
   // Colour
-  'bone-page': ['colour', 'A bone or cream page', 'Make the page white, black or a neutral grey and put the colour on content', 'Cream with an orange accent is the most common generated look right now'],
-  'tinted-page': ['colour', 'A tinted page background', 'Make the page neutral; the palette belongs on content', 'A tinted ground leaves the palette nothing to stand out against'],
+  'bone-page': ['colour', 'A bone or cream page', 'Ask what the ground should say about this product, then choose it. Keep it if the answer is really cream', 'Cream with an orange accent is the most common generated look right now'],
+  'tinted-page': ['colour', 'A tinted page background', 'Keep it if the look is built on it and the other colours still stand out. Otherwise let it go', 'A faint tint nobody decided on reads as a template'],
   'warm-dark-page': ['colour', 'A warm brown dark page', 'Check it was chosen; the default dark page is a neutral near-black', 'Brown-black is a popular generated dark mode'],
-  'purple-gradient': ['colour', 'A purple or indigo gradient', 'Use a flat colour from the palette', 'Purple gradients are the oldest AI landing-page tell'],
-  'gradient-bg': ['colour', 'A gradient background', 'Use a flat surface; let a real image or the content carry the colour', 'Soft colour gradients behind sections are a generated default'],
+  'purple-gradient': ['colour', 'A purple or indigo gradient', 'Use a colour that belongs to this product. Keep it only if the brand really owns it', 'Purple gradients are the oldest AI landing-page tell'],
+  'gradient-bg': ['colour', 'A gradient background', 'Say what it adds. If nothing, let a picture, a solid colour or the content do the work', 'Soft colour gradients behind sections are a generated default'],
   'gradient-text': ['colour', 'Gradient-filled text', 'Set text in one solid colour', 'Gradient text is decoration that hurts contrast'],
-  'glow': ['colour', 'A coloured glow', 'Use a two-layer neutral shadow, or none', 'Glows are decoration and smear edges'],
-  'one-blue-button': ['colour', 'The only colour is one blue button', 'Put a real palette on the content, keep controls neutral', 'A grey page with one blue button is the unstyled default'],
-  'hue-sprawl': ['colour', 'Too many saturated colours', 'Keep to the three palette colours plus the semantic ones', 'A different colour for everything means nothing stands out'],
-  'too-many-hues': ['colour', 'Too many saturated colours on screen', 'Keep to the three palette colours plus the semantic ones', 'A different colour for everything means nothing stands out'],
+  'glow': ['colour', 'A coloured glow', 'Light it like a real object, or drop it. Keep it when light is the idea', 'A glow on everything is the default way to look futuristic'],
+  'one-blue-button': ['colour', 'The only colour is one blue button', 'Give the page a colour idea of its own, or let strong pictures carry it', 'A grey page with one blue button is the unstyled default'],
+  'hue-sprawl': ['colour', 'Too many saturated colours', 'Pick the colour in charge and give the others a job, or commit to many colours as the idea', 'A different colour for everything means nothing stands out'],
+  'too-many-hues': ['colour', 'Too many saturated colours on screen', 'Pick the colour in charge and give the others a job, or commit to many colours as the idea', 'A different colour for everything means nothing stands out'],
   'alpha-text': ['colour', 'See-through text for hierarchy', 'Use solid grey text tokens', 'Translucent text changes with whatever is behind it'],
   'danger-as-brand': ['colour', 'The brand colour on a destructive action', 'Use the danger colour for delete and remove', 'Destructive actions must never look like the main action'],
   // Layout
@@ -49,7 +49,7 @@ export const TELLS = {
   'divider-overuse': ['layout', 'A divider between everything', 'Separate with space; keep one rule where the content changes', 'Lines everywhere flatten the hierarchy into a spreadsheet'],
   'bordered-boxes': ['layout', 'A bordered container around everything', 'Group with space and alignment; keep a card only for a truly separate object', 'Boxes on every block is the generated grid look'],
   'nested-boxes': ['layout', 'Boxes inside boxes', 'Remove the inner border; one container is enough', 'Border on border is noise with no meaning'],
-  'accent-rail': ['layout', 'A coloured bar down the side of an element', 'Use a full-row fill for the selected item, or nothing', 'The side rail is a stock generated accent'],
+  'accent-rail': ['layout', 'A coloured bar down the side of an element', 'Show what is selected or important another way that suits the look, or drop it', 'The side rail is a stock generated accent'],
   'fake-chrome': ['layout', 'Fake window chrome (traffic-light dots)', 'Show the real product, cropped, or nothing', 'A mock window frame is over-detailed decoration'],
   'dense-mock': ['layout', 'Over-detailed mock UI in the first screen', 'Show one real, legible screen or one clear claim', 'Dozens of tiny fake labels read as busy, not capable'],
   'emoji': ['layout', 'Emoji used as icons', 'Use one icon set, matched to the text weight, or plain words', 'Emoji icons are the fastest tell there is'],
@@ -89,13 +89,10 @@ export const TELLS = {
   'render-error': ['finish', 'The page did not render', 'Check the URL loads', 'Nothing could be measured'],
 };
 
-// Rules from check.mjs the audit takes from the page's own copy and stylesheets. The rest are
-// code hygiene, or measured better on the rendered page.
-// A stylesheet holds rules for every page of a site, so only page-wide colour and the strongest
-// tells come from it. Everything structural is measured on what this page renders.
+// Rules from check.mjs the audit runs on the page's visible copy and the colours it painted. The
+// stylesheet itself is never judged: it holds rules for every page of a site, seen or not.
 export const FROM_CHECK = new Set(['em-dash', 'buzzword', 'vague-button', 'placeholder-content', 'exclamation',
-  'greeting-header', 'emoji', 'img-no-alt', 'bone-page', 'tinted-page', 'warm-dark-page', 'purple-gradient',
-  'gradient-text', 'one-blue-button']);
+  'greeting-header', 'emoji', 'img-no-alt', 'bone-page', 'tinted-page', 'warm-dark-page', 'one-blue-button']);
 
 const BANNED_FONTS = ['inter', 'geist', 'roboto', 'open sans', 'lato', 'poppins', 'montserrat', 'manrope', 'dm sans',
   'plus jakarta sans', 'space grotesk', 'outfit', 'instrument serif', 'playfair display', 'fraunces', 'cormorant',
@@ -190,8 +187,11 @@ export function judgeSlop(d) {
     const coloured = stops.filter(c => (c.a ?? 1) > 0.05 && toOklch(c).c >= NEUTRAL_C);
     if (!coloured.length) continue;
     const purple = coloured.some(c => ['indigo', 'purple'].includes(hueFamily(c)));
+    if (g.small && !purple) continue; // a soft button gradient is not a gradient background
     add(purple ? 'fail' : 'warn', purple ? 'purple-gradient' : 'gradient-bg', g.page ? 'page background' : g.path, g.path, g.page ? null : g.box);
   }
+
+  for (const c of d.clips ?? []) add('fail', 'gradient-text', c.t, c.path, c.box);
 
   // Fake window chrome: three dots in a row, red then amber then green.
   const dots = d.dots.map(x => ({ ...x, fam: (() => { const c = parse(x.bg); return c ? hueFamily(c) : 'neutral'; })() }))
@@ -207,7 +207,7 @@ export function judgeSlop(d) {
   }
 
   // Over-detailed mock UI: a crowd of tiny labels in the first screen.
-  const tiny = d.texts.filter(x => x.fs <= T.denseSize && firstScreen(x.box, page) && x.box[1] > 80 && !x.act);
+  const tiny = d.texts.filter(x => !x.work && x.fs <= T.denseSize && firstScreen(x.box, page) && x.box[1] > 80 && !x.act);
   if (tiny.length >= T.denseText) {
     const xs = tiny.map(x => x.box), l = Math.min(...xs.map(b => b[0])), t = Math.min(...xs.map(b => b[1]));
     const r = Math.max(...xs.map(b => b[0] + b[2])), btm = Math.max(...xs.map(b => b[1] + b[3]));
@@ -234,7 +234,7 @@ const BASE = { fail: 9, warn: 5, info: 0 }, SOFT_COST = 2;
 // Group findings by rule into ranked tells, and score each category out of CAT_MAX.
 // A tell costs its base by level, plus one per extra instance up to three. Build problems are
 // ranked the same way but returned apart and never touch the total.
-export function score(findings) {
+export function score(findings, { empty = false } = {}) {
   const by = new Map();
   for (const f of findings) {
     const meta = TELLS[f.rule] ?? (f.cat ? [f.cat, f.title ?? f.rule, f.fix ?? '', f.why ?? ''] : null);
@@ -252,12 +252,14 @@ export function score(findings) {
     const ts = tells.filter(t => t.cat === c.id);
     return { ...c, score: Math.max(0, CAT_MAX - ts.reduce((s, t) => s + t.cost, 0)), max: CAT_MAX, tells: ts.length };
   });
-  const total = cats.reduce((s, c) => s + c.score, 0);
+  // Nothing rendered means nothing to judge, not a clean page.
+  const total = empty || findings.some(f => f.rule === 'render-error') ? null : cats.reduce((s, c) => s + c.score, 0);
   return { total, band: band(total), cats, tells, build };
 }
 
 export function band(n) {
-  if (n >= 90) return 'Reads as designed';
+  if (n == null) return 'Not scored';
+  if (n >= 90) return 'Few known tells';
   if (n >= 75) return 'A few tells';
   if (n >= 55) return 'Generated in places';
   if (n >= 35) return 'Reads as generated';

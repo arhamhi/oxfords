@@ -2,7 +2,7 @@
 // Scoring, notes and the rendered-page judge are always tested. The full audit runs on
 // fixtures/ when a browser loads (see shoot.mjs for how Playwright is found).
 import assert from 'node:assert';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 // ---------- scoring ----------
 assert.equal(score([]).total, 100);
-assert.equal(band(100), 'Reads as designed'); assert.equal(band(80), 'A few tells');
+assert.equal(band(100), 'Few known tells'); assert.equal(band(80), 'A few tells');
 assert.equal(band(60), 'Generated in places'); assert.equal(band(40), 'Reads as generated'); assert.equal(band(10), 'Template');
 {
   const s = score([
@@ -41,6 +41,16 @@ assert.equal(band(60), 'Generated in places'); assert.equal(band(40), 'Reads as 
   const { chosen, refused } = parseChosen('# Look\n- bone-page: outside the section\n## Chosen on purpose\n- `bone-page`: the paper bags are this cream\n- glow: neon\n- text-contrast: we like it faint here\n## Next\n- emoji: not in the section');
   assert.deepEqual([...chosen], [['bone-page', 'the paper bags are this cream']]);
   assert.equal(refused.length, 2, 'no reason, or broken for the user: refused');
+  const known = new Set(['glow', 'eyebrow', 'bone-page']);
+  assert.equal(parseChosen('## Not chosen on purpose\n- glow: this heading does not count', known).chosen.size, 0, 'the heading is exact');
+  const lazy = parseChosen('## Chosen on purpose\n- glow: i like it\n- eyebrow: i like it\n- made-up: a perfectly fine reason', known);
+  assert.deepEqual([...lazy.chosen.keys()], ['glow'], 'a pasted reason and an unknown rule are refused');
+  const raw = { chosen: [['bone-page', 'the bags are cream']], findings: [{ rule: 'bone-page', level: 'fail', text: '', path: '', boxes: {} }] };
+  assert.equal(build(raw, []).score.total, 100); assert.equal(build(raw, []).score.before, 91, 'the raw score stays visible');
+  assert.equal(build(raw, [{ rule: 'bone-page', cat: 'colour', level: 'fail', text: '', path: '', boxes: {} }]).score.total < 100, true, 'the reviewer can overrule DESIGN.md');
+  assert.equal(score([], { empty: true }).total, null, 'an empty page is not scored');
+  assert.equal(score([{ rule: 'render-error', level: 'fail' }]).total, null);
+  assert(check('<img src="a.png"> <!-- oxfords-ignore -->').some(f => f.id === 'img-no-alt'), 'ignore never hides what is broken');
 }
 
 // ---------- notes ----------
@@ -58,6 +68,7 @@ assert.equal(band(60), 'Generated in places'); assert.equal(band(40), 'Reads as 
   assert(r.score.tells.some(t => t.title === 'Logo wall of nine fake brands' && t.level === 'fail'));
   assert.throws(() => parseNotes([{ title: 'no category' }]), /known rule, or cat/);
   assert.throws(() => parseNotes([{ keep: 'why' }]), /keep needs the rule/);
+  assert.throws(() => parseNotes([{ rule: 'tiny-text', keep: 'x' }]), /cannot be kept/);
   assert.throws(() => parseNotes({}), /JSON array/);
 }
 
@@ -67,7 +78,7 @@ assert.equal(band(60), 'Generated in places'); assert.equal(band(40), 'Reads as 
   const t = (o) => ({ tag: 'p', t: 'Plain sentence about invoices', len: 28, words: 4, box: [0, 1000, 400, 20], fam: 'system-ui', mono: false,
     code: false, act: false, italic: false, tt: 'none', ls: 0, fs: 16, fw: 400, inHead: false, path: 'p', ...o });
   const head = (o) => ({ tag: 'h2', level: 2, t: 'Invoices', box: [0, 500, 600, 40], fs: 32, fam: 'system-ui', italic: false, italicKids: 0, famKids: [], path: 'h2', ...o });
-  const base = { page, fonts: { body: 'system-ui' }, texts: [t({})], heads: [head({})], boxes: [], lines: [], pills: [], grads: [], dots: [], rails: [], copy: [], imgs: [] };
+  const base = { page, fonts: { body: 'system-ui' }, texts: [t({})], heads: [head({})], boxes: [], lines: [], pills: [], grads: [], dots: [], rails: [], copy: [], imgs: [], clips: [], uses: [] };
   const rules = d => new Set(judgeSlop({ ...base, ...d }).map(f => f.rule));
   assert.deepEqual([...rules({})], [], 'a plain page is clean');
   assert(rules({ fonts: { body: 'Inter' } }).has('default-font'));
@@ -118,6 +129,17 @@ else {
     const good = build(await audit(browser, resolveInput(join(here, 'fixtures/good.html')), { out: join(out, 'good'), quick: false }), []);
     assert.equal(good.score.total, 100, `good.html: ${good.score.tells.map(t => t.rule).join(', ')}`);
     assert.deepEqual(good.score.build.map(t => t.rule), [], 'good.html has no build problems');
+
+    // Styles nobody sees never count, and a table full of small text is work, not a mock-up.
+    const dir = join(out, 'extra'); mkdirSync(dir);
+    const goodHtml = readFileSync(join(here, 'fixtures/good.html'), 'utf8');
+    writeFileSync(join(dir, 'unused.html'), goodHtml.replace('</style>', '.a{background:linear-gradient(#6366f1,#a855f7)} .b{background-clip:text;color:transparent;background-image:linear-gradient(red,blue)} </style>'));
+    writeFileSync(join(dir, 'blank.html'), '<!doctype html><title>x</title><body></body>');
+    writeFileSync(join(dir, 'orders.html'), `<!doctype html><html lang="en"><title>Orders</title><body style="background:#fff;font:12px system-ui"><h1>Orders</h1><table>${'<tr><td>Marta Ruiz</td><td>Oak table</td><td>12 May</td><td>480.00</td></tr>'.repeat(12)}</table></body></html>`);
+    const q = async f => build(await audit(browser, resolveInput(join(dir, f)), { out: join(out, f), quick: true }), []).score;
+    assert.equal((await q('unused.html')).total, 100, 'unused selectors do not change the score');
+    assert.equal((await q('blank.html')).total, null, 'a blank page is not scored');
+    assert(!(await q('orders.html')).tells.some(t => t.rule === 'dense-mock'), 'a real table is not a fake UI');
 
     // The report holds itself to the same rules, and loads nothing from outside.
     const html = renderReport(slop);

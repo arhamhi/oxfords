@@ -10,6 +10,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { decodePng } from './lib/png.mjs';
 import { openBrowser, resolveInput, NO_BROWSER } from './shoot.mjs';
 
 const USAGE = 'usage: node study.mjs <url|file.html> [--out dir] [--shots 6]';
@@ -19,9 +20,10 @@ function collect() {
   const fam = c => c.fontFamily.split(',')[0].replace(/["']/g, '').trim();
   const tally = () => { const m = new Map(); return { add: (k, n = 1) => k && m.set(k, (m.get(k) ?? 0) + n), top: n => [...m].sort((a, b) => b[1] - a[1]).slice(0, n) }; };
   const all = [...document.body.querySelectorAll('*')].filter(vis).slice(0, 6000);
-  const faces = tally(), sizes = tally(), grounds = tally(), inks = tally(), radii = tally(), shadows = tally(), moves = tally();
+  const faces = tally(), sizes = tally(), inks = tally(), radii = tally(), shadows = tally(), moves = tally();
   const page = document.documentElement.scrollHeight * innerWidth;
-  let media = 0;
+  // Pictures on a coarse grid, so overlapping ones count once.
+  const cell = 60, seen = new Set();
   for (const e of all) {
     const c = getComputedStyle(e), r = e.getBoundingClientRect(), area = r.width * r.height;
     const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
@@ -30,13 +32,13 @@ function collect() {
       faces.add(fam(c), text.length); inks.add(c.color, text.length);
       sizes.add(`${size}px ${c.fontWeight} ${fam(c)}${c.textTransform === 'uppercase' ? ' caps' : ''}`, text.length);
     }
-    if (!/rgba\(.*, 0\)|transparent/.test(c.backgroundColor)) grounds.add(c.backgroundColor, area);
-    if (/^(IMG|VIDEO|CANVAS|PICTURE)$/.test(e.tagName) || /url\(/.test(c.backgroundImage)) media += e.tagName === 'PICTURE' ? 0 : area;
+    if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName) || /url\(/.test(c.backgroundImage))
+      for (let y = Math.floor((r.top + scrollY) / cell); y < (r.bottom + scrollY) / cell; y++)
+        for (let x = Math.max(0, Math.floor(r.left / cell)); x < Math.min(innerWidth, r.right) / cell; x++) seen.add(y * 1000 + x);
     if (c.borderRadius !== '0px' && area < 400000) radii.add(c.borderRadius);
     if (c.boxShadow !== 'none') shadows.add(c.boxShadow);
     if (c.transitionDuration !== '0s') moves.add(`${c.transitionProperty.split(',')[0]} ${c.transitionDuration.split(',')[0]} ${c.transitionTimingFunction.split('),')[0]}`);
   }
-  const pct = l => l.map(([k, n]) => ({ value: k, share: +Math.min(1, n / page).toFixed(3) }));
   const keys = l => l.map(([k]) => k);
   const heads = [...document.querySelectorAll('h1,h2')].filter(vis).slice(0, 12).map(h => { const c = getComputedStyle(h), r = h.getBoundingClientRect();
     return { text: h.innerText.slice(0, 90), face: fam(c), size: c.fontSize, weight: c.fontWeight, leading: c.lineHeight, tracking: c.letterSpacing, align: c.textAlign, colour: c.color, width: Math.round(r.width) }; });
@@ -46,8 +48,8 @@ function collect() {
   return {
     title: document.title, height: document.documentElement.scrollHeight, words: document.body.innerText.split(/\s+/).length,
     type: { faces: keys(faces.top(4)), styles: keys(sizes.top(10)), headings: heads },
-    colour: { grounds: pct(grounds.top(8)), text: keys(inks.top(5)) },
-    imagery: { count: document.querySelectorAll('img,video,canvas').length, video: document.querySelectorAll('video').length, canvas: document.querySelectorAll('canvas').length, shareOfPage: +Math.min(1, media / page).toFixed(2) },
+    colour: { text: keys(inks.top(5)) },
+    imagery: { count: document.querySelectorAll('img,video,canvas').length, video: document.querySelectorAll('video').length, canvas: document.querySelectorAll('canvas').length, estimatedShareOfPage: +Math.min(1, seen.size * cell * cell / page).toFixed(2) },
     shape: { radii: keys(radii.top(5)), shadows: keys(shadows.top(3)), buttons },
     layout: { sectionHeights: sections },
     motion: { transitions: keys(moves.top(6)), running: document.getAnimations?.().length ?? 0,
@@ -55,9 +57,20 @@ function collect() {
   };
 }
 
+// Colours as they appear on screen, from the screenshots: near-identical shades are joined.
+function seenColours(pngs) {
+  const m = new Map(); let total = 0;
+  for (const png of pngs) for (let i = 0; i < png.data.length; i += 4 * 7) {
+    const [r, g, b] = [png.data[i], png.data[i + 1], png.data[i + 2]], k = (r >> 4 << 8) | (g >> 4 << 4) | (b >> 4);
+    const v = m.get(k) ?? [0, 0, 0, 0]; v[0]++; v[1] += r; v[2] += g; v[3] += b; m.set(k, v); total++;
+  }
+  const hex = v => '#' + v.slice(1).map(x => Math.round(x / v[0]).toString(16).padStart(2, '0')).join('');
+  return [...m.values()].sort((a, b) => b[0] - a[0]).slice(0, 12).map(v => ({ value: hex(v), share: +(v[0] / total).toFixed(3) }));
+}
+
 export async function study(browser, input, { out, shots = 6 }) {
   mkdirSync(out, { recursive: true });
-  const files = [];
+  const files = [], pngs = [];
   const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await desk.goto(input.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await desk.waitForTimeout(2500);
@@ -67,9 +80,10 @@ export async function study(browser, input, { out, shots = 6 }) {
   for (let i = 0; i < n; i++) {
     if (i) { await desk.mouse.wheel(0, step); await desk.waitForTimeout(900); }
     const f = join(out, `desktop-${i + 1}.png`);
-    await desk.screenshot({ path: f }); files.push(f);
+    pngs.push(decodePng(await desk.screenshot({ path: f }))); files.push(f);
   }
   const facts = await desk.evaluate(collect);
+  facts.colour.onScreen = seenColours(pngs);
   await desk.close();
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await phone.goto(input.url, { waitUntil: 'domcontentloaded', timeout: 30000 });

@@ -13,7 +13,9 @@ Open every screenshot, then read `study.json`. For a picture, look closely inste
 Write down what makes it feel the way it does, as causes you could use on a different product:
 
 - **Weak:** "Clean, premium, nice photos."
-- **Useful:** "One object per screen, shot against nothing. Headline small next to the object. Two lines of text, then stop. Colour comes only from the product."
+- **Useful:** "Full-screen landscapes with tiny people in them, so the subject feels huge. A tall narrow serif against plain small text. Dark green blocks between the pictures give the eye a rest. One sharp lime, only on what you can press."
+
+Include the pacing: what opens, where it goes quiet, where it peaks, how it ends. That is the part most copies lose.
 
 Then put this product into that way of working. Take the principles: scale, density, how pictures are used, how type contrasts, rhythm, how things move. Leave behind the logo, the exact colours and typeface together, the wording, the artwork and any trademark ornament. If someone could name the source from the result alone, you copied it. If they put the two side by side and see no family resemblance, you missed it.
 
@@ -25,7 +27,7 @@ When the site breaks one of our tells, the reference wins. Put it in `DESIGN.md`
 
 ## 3. They have no idea, or asked for options
 
-Build three first screens, real content, finished enough to judge. Make them disagree. No two may share a ground, a type character, a kind of picture, or a layout. If two could be the same brand on a different day, replace one.
+Build three first screens, real content, finished enough to judge. Each makes a different argument for this product: what matters about it, and to whom. The composition, the pictures and the rhythm should differ so much that you could still tell them apart in greyscale with the words blurred. If two could be the same brand on a different day, replace one.
 
 For each, start from something in this product's own world: its material, place, history, customers or the moment it is used. Skip the first idea, since every model has that one first. At least one of the three should make you slightly nervous.
 
@@ -52,6 +54,10 @@ Write the look as one sentence, then hold every decision to it: *"A field guide 
 - **Layout** that suits the content. Change the rhythm down the page.
 - **Motion** that belongs to the idea, or none.
 
+## After it renders
+
+Put your opening, middle and ending next to the reference, or next to your own sentence if there was none, at desktop and phone width. Name the biggest thing that falls short, fix it, and look once more. Two or three rounds usually separates good from forgettable.
+
 Following a recipe, even a good one, is how the next slop starts. If your plan would suit any product in this category, go again.
 
 ## DESIGN.md
@@ -69,4 +75,4 @@ Pictures: what kind, how treated. Shape and spacing. Motion. Signature.
 - eyebrow: each label names the region the bean comes from
 ```
 
-Name the rule as the checker prints it and give a real reason. Choose a few. If the list is long, the look is made of defaults.
+Name the rule as the checker prints it and give each its own reason. Choose a few: the audit shows the score with and without them, so a long list fools nobody.

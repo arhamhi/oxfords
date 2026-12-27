@@ -5,7 +5,7 @@ People operate these all day. They arrive with one question and hunt for the ans
 ## Layout
 
 - The work owns the screen. If it is about orders, orders are the biggest block, top left.
-- Many destinations get a sidebar, four get a top bar, and one working surface gets neither. Keep it neutral, mark the current item with a full-row fill, group the links, and put settings and help at the end.
+- Many destinations get a sidebar, four get a top bar, and one working surface gets neither. Unless the look says otherwise, keep it neutral and mark the current item with a fill across the row. Group the links, and put settings and help at the end.
 - One main action per screen. Everything lines up on a few shared edges.
 - Let the data pick the component. Fixed values are a chip or plain text, numbers a right-aligned column, things over time a timeline or chart. Do not reach for tiles and tables by reflex.
 - Cut any block you cannot explain in a sentence, and show each figure once.
@@ -24,7 +24,7 @@ People operate these all day. They arrive with one question and hunt for the ans
 - Never cut off the value that identifies the row. Anything shortened is available in full.
 - One visible action per row, and the rest in a menu. Selecting rows brings up bulk actions in the toolbar.
 - Search, filter and sort, kept in the URL so Back and sharing work. Counts by state can be the filter.
-- Editable values look like text until hover or focus, so ten rows do not read as ten forms.
+- Editable values keep a visible sign that they can be changed, such as a chevron, without looking like ten forms. Free-text fields keep their border.
 - Handle 0, 1 and 10,000 rows.
 
 ## Where things open
